@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from app.modules.audit.service import AuditService
     from app.modules.chat.turns import TurnRegistry
     from app.modules.documents.ingestion import IngestionWorker
+    from app.modules.models_catalog.pulls import PullManager
     from app.modules.voice.service import VoiceService
     from app.tools.executor import ConfirmationRegistry, ToolExecutor
     from app.tools.registry import ToolRegistry
@@ -44,5 +45,6 @@ class AppState:
     confirmations: ConfirmationRegistry
     tool_executor: ToolExecutor
     voice: VoiceService
+    pulls: PullManager
     #: El token de arranque de la app de escritorio es de un solo uso por proceso.
     local_bootstrap_consumed: bool = False

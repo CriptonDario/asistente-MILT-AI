@@ -10,7 +10,7 @@
 | Node.js | 24 | ✅ Válido. Instalar `pnpm` (`corepack enable`) en la Fase 3 |
 | Docker | 29.8 | ✅ Válido para PostgreSQL y Qdrant en desarrollo y para el perfil servidor |
 | Ollama | 0.40.16 | ✅ Instalado y en ejecución en `127.0.0.1:11434` |
-| Rust / rustup | **No instalado** | Necesario solo en la Fase 6 (Tauri). Requiere *Visual Studio Build Tools* (C++) y WebView2 |
+| Rust / rustup | 1.100 | ✅ Instalado en la Fase 6 (perfil mínimo). *Build Tools* de C++ y WebView2 ya estaban |
 | Git | 2.50 | ✅ Repositorio inicializado (rama `main`) |
 
 ## 2. Riesgos e incompatibilidades

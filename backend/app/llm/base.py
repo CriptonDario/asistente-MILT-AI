@@ -125,6 +125,21 @@ class ProviderHealth:
     latency_ms: int | None = None
 
 
+@dataclass(frozen=True)
+class PullProgress:
+    status: str
+    digest: str | None = None
+    total: int | None = None
+    completed: int | None = None
+
+
+@runtime_checkable
+class SupportsPull(Protocol):
+    """Motores que saben descargar modelos."""
+
+    def pull(self, model: str) -> AsyncIterator[PullProgress]: ...
+
+
 @runtime_checkable
 class LLMProvider(Protocol):
     name: str

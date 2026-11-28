@@ -235,8 +235,8 @@ Los nombres de modelo **no se escriben en el código**: se descubren con `GET /a
 
 | Tecnología | Versión | Nota |
 |------------|---------|------|
-| Tauri | **2.x** | Necesita **Rust (rustup, toolchain MSVC)** y WebView2. **Rust no está instalado** en tu equipo |
-| Empaquetado del backend | PyInstaller (sidecar de Tauri) | El backend se distribuye como ejecutable sidecar que Tauri lanza y supervisa |
+| Tauri | **2.12** | Rust 1.100 (MSVC) y WebView2. Tauri 3 está en alfa y no se usa |
+| Empaquetado del backend | PyInstaller (sidecar de Tauri) | Carpeta (`--onedir`) incluida como recurso; la app la lanza y supervisa con su propio código, sin el plugin *shell* |
 | Docker / Compose | Docker 29 (instalado) · Compose v2 | Perfil servidor y entorno de desarrollo de PostgreSQL y Qdrant |
 | PostgreSQL | 16 o 17 | — |
 | Qdrant server | 1.x (misma *major* que el cliente) | — |

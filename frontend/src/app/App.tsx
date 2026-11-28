@@ -9,6 +9,7 @@ import { useApplyTheme } from "../hooks/useTheme";
 import { ChatPage } from "../pages/ChatPage";
 import { LoginPage } from "../pages/LoginPage";
 import { useSession } from "../stores/session";
+import { DesktopGate } from "./DesktopGate";
 import { queryClient } from "./queryClient";
 
 function Splash() {
@@ -56,12 +57,18 @@ const router = createBrowserRouter([
   { path: "*", element: <Navigate to="/" replace /> },
 ]);
 
-export function App() {
+function Main() {
   useAuthBootstrap();
+  return <RouterProvider router={router} />;
+}
+
+export function App() {
   useApplyTheme();
   return (
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <DesktopGate>
+        <Main />
+      </DesktopGate>
     </QueryClientProvider>
   );
 }

@@ -21,6 +21,8 @@ export const queryKeys = {
   conversation: (id: string) => ["conversation", id] as const,
   messages: (id: string) => ["messages", id] as const,
   models: ["models"] as const,
+  modelSetup: ["model-setup"] as const,
+  pull: ["model-pull"] as const,
   settings: ["settings"] as const,
   system: ["system"] as const,
   sessions: ["sessions"] as const,

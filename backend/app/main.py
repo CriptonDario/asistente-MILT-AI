@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from typing import Any
 
 import anyio.to_thread
 import structlog
@@ -20,6 +21,7 @@ from app import __version__
 from app.core.config import Settings
 from app.core.errors import register_exception_handlers
 from app.core.hlc import HybridLogicalClock
+from app.core.instance_lock import InstanceLock
 from app.core.logging import configure_logging
 from app.core.middleware import (
     BodySizeLimitMiddleware,
@@ -46,6 +48,7 @@ from app.modules.conversations.router import search_router
 from app.modules.documents.ingestion import IngestionWorker
 from app.modules.documents.router import router as documents_router
 from app.modules.memory.router import router as memory_router
+from app.modules.models_catalog.pulls import PullManager
 from app.modules.models_catalog.router import router as models_router
 from app.modules.settings.router import router as settings_router
 from app.modules.system.router import router as system_router
@@ -79,6 +82,18 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         configure_logging(settings)
         settings.data_dir.mkdir(parents=True, exist_ok=True)
+        # Las pruebas crean varias aplicaciones seguidas sobre la misma carpeta temporal.
+        lock = InstanceLock(settings.data_dir)
+        if settings.profile == "local" and settings.env != "test":
+            await anyio.to_thread.run_sync(lambda: lock.acquire(wait_seconds=10))
+        try:
+            async with _running(app):
+                yield
+        finally:
+            lock.release()
+
+    @asynccontextmanager
+    async def _running(app: FastAPI) -> AsyncIterator[None]:
         if settings.auto_migrate:
             await anyio.to_thread.run_sync(run_migrations, settings.resolved_database_url)
 
@@ -96,6 +111,7 @@ def create_app(
         )
         tools = default_registry()
         confirmations = ConfirmationRegistry()
+        pulls = PullManager()
         app.state.milt = AppState(
             settings=settings,
             engine=engine,
@@ -123,6 +139,7 @@ def create_app(
             confirmations=confirmations,
             tool_executor=ToolExecutor(tools, confirmations),
             voice=voice_factory(settings) if voice_factory else VoiceService(settings),
+            pulls=pulls,
         )
         await ingestion.start()
         log.info(
@@ -137,6 +154,7 @@ def create_app(
             yield
         finally:
             await turns.cancel_all()
+            await pulls.cancel()
             await ingestion.stop()
             await vectors.aclose()
             await registry.aclose()
@@ -203,8 +221,11 @@ def create_app(
     return app
 
 
-def _create_default_app() -> FastAPI:
-    return create_app()
-
-
-app = _create_default_app()
+def __getattr__(name: str) -> Any:
+    """``app.main:app`` (uvicorn) se crea solo al pedirlo: importar este módulo, como hace
+    la app de escritorio, no lee el ``.env`` ni construye una aplicación que no se usa."""
+    if name != "app":
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    default = create_app()
+    globals()["app"] = default
+    return default

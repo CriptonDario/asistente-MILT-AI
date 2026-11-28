@@ -6,7 +6,7 @@ import { Button } from "../components/ui/Button";
 import { Logo } from "../components/ui/Logo";
 import { Spinner } from "../components/ui/Spinner";
 import { authApi } from "../services/endpoints";
-import { errorMessage } from "../services/http";
+import { acceptTokens, errorMessage } from "../services/http";
 import { useSession } from "../stores/session";
 
 const field =
@@ -27,7 +27,6 @@ function deviceName(): string {
 
 export function LoginPage() {
   const status = useSession((s) => s.status);
-  const setSession = useSession((s) => s.setSession);
   const setup = useQuery({ queryKey: ["setup"], queryFn: authApi.setup, retry: 1 });
   const [mode, setMode] = useState<"login" | "register" | null>(null);
   const [name, setName] = useState("");
@@ -54,7 +53,7 @@ export function LoginPage() {
       if (currentMode === "register") {
         await authApi.register({ email, password, display_name: name.trim() });
       }
-      setSession(await authApi.login({ email, password, device_name: deviceName() }));
+      await acceptTokens(await authApi.login({ email, password, device_name: deviceName() }));
     } catch (err) {
       setError(errorMessage(err));
     } finally {

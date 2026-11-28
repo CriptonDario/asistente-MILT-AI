@@ -10,8 +10,8 @@
 | 2. Backend | ✅ Completada ([backend/README.md](backend/README.md)) |
 | 3. Frontend | ✅ Completada ([frontend/README.md](frontend/README.md)) |
 | 4. Memoria y RAG | ✅ Completada |
-| 5. Herramientas y voz | ✅ Completada (pendiente de revisión) |
-| 6. Escritorio | — |
+| 5. Herramientas y voz | ✅ Completada |
+| 6. Escritorio | ✅ Completada, pendiente de revisión ([desktop/README.md](desktop/README.md)) |
 | 7. Plataforma web | — |
 | 8. Pruebas y optimización | — |
 
@@ -21,7 +21,7 @@
 - Node.js 22+ y pnpm
 - [Ollama](https://ollama.com)
 - Docker (solo para el perfil servidor)
-- Rust + Tauri 2 (solo para la Fase 6)
+- Rust y Visual Studio Build Tools (solo para compilar el escritorio)
 
 ## Documentación
 

@@ -1,0 +1,27 @@
+[package]
+name = "milt-desktop"
+version = "0.1.0"
+description = "MILT AI - aplicación de escritorio"
+edition = "2021"
+rust-version = "1.80"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+getrandom = "0.3"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+# Equipos con poca RAM: sin LTO "fat" y con pocas unidades en paralelo.
+codegen-units = 4
+lto = "thin"
+opt-level = "s"
+strip = true

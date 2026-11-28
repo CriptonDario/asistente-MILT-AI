@@ -14,6 +14,8 @@ import type {
   Message,
   MessagePage,
   ModelInfo,
+  ModelSetup,
+  PullStatus,
   Report,
   ReportSummary,
   ScriptCreate,
@@ -31,6 +33,7 @@ import type {
   User,
   UserSettings,
 } from "../types/api";
+import { isDesktop } from "../lib/desktop";
 import { api } from "./http";
 
 // ------------------------------------------------------------------- auth
@@ -41,7 +44,9 @@ export const authApi = {
   login: (body: { email: string; password: string; device_name?: string }) =>
     api<TokenResponse>("/auth/login", {
       method: "POST",
-      body: { ...body, platform: "web", use_cookie: true },
+      body: isDesktop()
+        ? { ...body, device_name: "MILT Escritorio", platform: "windows", use_cookie: false }
+        : { ...body, platform: "web", use_cookie: true },
       auth: false,
     }),
   logout: () => api<void>("/auth/logout", { method: "POST" }),
@@ -171,6 +176,10 @@ export const voiceApi = {
 // ------------------------------------------------------------------- otros
 export const modelsApi = {
   list: () => api<ModelInfo[]>("/models"),
+  setup: () => api<ModelSetup>("/models/setup"),
+  pullStatus: () => api<PullStatus>("/models/pull"),
+  pull: (model: string) => api<PullStatus>("/models/pull", { method: "POST", body: { model } }),
+  cancelPull: () => api<PullStatus>("/models/pull", { method: "DELETE" }),
 };
 
 export const settingsApi = {

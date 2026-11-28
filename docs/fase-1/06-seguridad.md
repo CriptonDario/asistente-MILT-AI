@@ -23,7 +23,8 @@
 - **CSRF del refresh por cookie:** `/auth/refresh` con cookie exige la cabecera `X-MILT-Client: web`. Una cabecera propia obliga al navegador a hacer *preflight* CORS, que falla para cualquier origen no autorizado. Es necesario porque, para `SameSite`, otras webs en `localhost:<otro puerto>` cuentan como el mismo sitio.
 - **Rotación atómica:** el refresh se consume con un `UPDATE … WHERE revoked_at IS NULL` (solo gana una petición concurrente). Una reutilización dentro de los 10 s siguientes, con la sesión todavía viva, devuelve 409 en lugar de revocar la sesión.
 - **Contador de fallos atómico** (`failed_logins = failed_logins + 1`) y el **cambio de contraseña** también tiene límite de intentos y cuenta para el bloqueo.
-- **Perfil local (Tauri):** al arrancar, Tauri genera un **token aleatorio de un solo uso** (el backend lo marca como consumido en el primer canje), lo pasa al sidecar por variable de entorno y al WebView por IPC. El frontend lo intercambia en `/auth/local-exchange`. Ningún otro proceso o web lo conoce. En modo local de desarrollo (sin Tauri) se exige un login normal.
+- **Perfil local (Tauri):** en cada arranque, Tauri genera un **token aleatorio de un solo uso** (256 bits) y lo pasa al backend por **`stdin`** (no por variable de entorno, que otros procesos del usuario pueden leer). El backend abre él mismo un puerto libre en `127.0.0.1` en modo exclusivo y lo anuncia por su `stdout`, así que ningún otro proceso puede suplantarlo para recibir el token. El WebView obtiene el token por IPC, una sola vez, y lo canjea en `/auth/local-exchange`.
+- **Sesión de escritorio:** sin cookies. El refresh token vive en la memoria del proceso nativo, nunca en disco. Cada arranque abre una sesión nueva y revoca la anterior del mismo dispositivo. **Consecuencia:** quien pueda abrir MILT con tu usuario de Windows entra sin contraseña; la protección es tu sesión de Windows. En modo local de desarrollo (sin Tauri) se exige un login normal.
 - **Fuerza bruta:** rate limit por IP y por cuenta (5 intentos/min) y bloqueo progresivo (`locked_until`). Mensajes de error genéricos para no revelar qué cuentas existen.
 - **2FA (TOTP):** previsto en Fase 7 para el perfil servidor y el acceso remoto.
 
@@ -90,7 +91,11 @@ Controles añadidos tras la revisión de la Fase 5:
 - **Servidor:** HTTPS obligatorio (Caddy con TLS 1.2+ y preferencia por 1.3), HSTS, redirección de 80 a 443 y WSS.
 - **Local:** el backend escucha **solo en `127.0.0.1`**. Se valida que `Host` sea `127.0.0.1:<puerto>` o `localhost:<puerto>` (contra DNS rebinding). CORS permite únicamente el origen de Tauri (`http://tauri.localhost` / `tauri://localhost`) y el de Vite en desarrollo.
 - Cabeceras: `Content-Security-Policy` (`default-src 'self'`; `connect-src` limitado al backend), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `frame-ancestors 'none'`.
-- Tauri 2: *capabilities* mínimas (sin `shell:allow-execute` genérico). Solo se permite lanzar el sidecar `milt-backend`.
+- Tauri 2: *capabilities* mínimas: la interfaz solo puede escuchar eventos y llamar a los comandos propios de MILT. No hay plugin *shell*, ni acceso a archivos o red. La ventana no carga nada que no sea la interfaz empaquetada; los enlaces externos (`http`, `https`, `mailto`) se abren en el navegador. CSP estricta, sin scripts en línea.
+- El backend de escritorio fija su configuración en código (`127.0.0.1`, CORS solo de Tauri, registro cerrado): un `.env` o variables `MILT_*` ajenas no la cambian.
+- **Un solo backend por carpeta de datos:** bloqueo del sistema operativo sobre `milt.lock`.
+- **Descarga de modelos:** solo administradores, en local y del registro oficial de Ollama (se rechazan nombres con otro servidor).
+- Instalar o abrir Ollama: programas y argumentos fijos en el código nativo; la interfaz no elige qué se ejecuta.
 
 ## 7. Secretos
 

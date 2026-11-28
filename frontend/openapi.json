@@ -12,7 +12,7 @@
      "system"
     ],
     "summary": "Health",
-    "description": "*Liveness* p˙blico: no revela informaciÛn interna.",
+    "description": "*Liveness* p¬∑blico: no revela informaci¬æn interna.",
     "operationId": "health_api_v1_health_get",
     "responses": {
      "200": {
@@ -34,7 +34,7 @@
      "system"
     ],
     "summary": "Setup Status",
-    "description": "P˙blico: indica a la interfaz si debe mostrar \"crear administrador\" o el login.",
+    "description": "P¬∑blico: indica a la interfaz si debe mostrar \"crear administrador\" o el login.",
     "operationId": "setup_status_api_v1_system_setup_get",
     "responses": {
      "200": {
@@ -307,7 +307,7 @@
      "auth"
     ],
     "summary": "Change Password",
-    "description": "Cambia la contraseÒa y cierra todas las dem·s sesiones.",
+    "description": "Cambia la contrase¬±a y cierra todas las dem√üs sesiones.",
     "operationId": "change_password_api_v1_auth_me_password_patch",
     "requestBody": {
      "content": {
@@ -649,7 +649,7 @@
      "models"
     ],
     "summary": "List Models",
-    "description": "Modelos instalados. Devuelve 503 si el motor de IA no est· disponible.",
+    "description": "Modelos instalados. Devuelve 503 si el motor de IA no est√ü disponible.",
     "operationId": "list_models_api_v1_models_get",
     "responses": {
      "200": {
@@ -662,6 +662,108 @@
          },
          "type": "array",
          "title": "Response List Models Api V1 Models Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/models/setup": {
+   "get": {
+    "tags": [
+     "models"
+    ],
+    "summary": "Model Setup",
+    "description": "Estado del primer arranque: ‚îêest√ü el motor de IA y los modelos que usa MILT?",
+    "operationId": "model_setup_api_v1_models_setup_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelSetupOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/models/pull": {
+   "get": {
+    "tags": [
+     "models"
+    ],
+    "summary": "Pull Status",
+    "operationId": "pull_status_api_v1_models_pull_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PullStatusOut"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "models"
+    ],
+    "summary": "Start Pull",
+    "description": "Descarga un modelo del registro oficial (solo administradores y en local).",
+    "operationId": "start_pull_api_v1_models_pull_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PullRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PullStatusOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "models"
+    ],
+    "summary": "Cancel Pull",
+    "operationId": "cancel_pull_api_v1_models_pull_delete",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PullStatusOut"
         }
        }
       }
@@ -1541,7 +1643,7 @@
      "memory"
     ],
     "summary": "Extract From Conversation",
-    "description": "Pide al modelo que proponga recuerdos de una conversaciÛn (quedan como sugerencias).",
+    "description": "Pide al modelo que proponga recuerdos de una conversaci¬æn (quedan como sugerencias).",
     "operationId": "extract_from_conversation_api_v1_memories_extract_post",
     "requestBody": {
      "content": {
@@ -2192,7 +2294,7 @@
      "tools"
     ],
     "summary": "Set Allowed Roots",
-    "description": "Carpetas a las que pueden acceder las herramientas (solo en el equipo local).",
+    "description": "Carpetas a las que pueden acceder las herramientas (solo administrador, en local).\n\nAutorizar una carpeta da acceso de lectura a todo lo que contiene: no puede hacerlo\ncualquier usuario de la instalaci¬æn.",
     "operationId": "set_allowed_roots_api_v1_settings_allowed_roots_put",
     "requestBody": {
      "content": {
@@ -2299,7 +2401,7 @@
      "tools"
     ],
     "summary": "Reauthorize Script",
-    "description": "Acepta la versiÛn actual del archivo tras revisarla (recalcula el hash).",
+    "description": "Acepta la versi¬æn actual del archivo tras revisarla (recalcula el hash).",
     "operationId": "reauthorize_script_api_v1_automation_scripts__script_id__reauthorize_post",
     "parameters": [
      {
@@ -3812,7 +3914,7 @@
     "additionalProperties": false,
     "type": "object",
     "title": "GenerationParams",
-    "description": "Par·metros de generaciÛn aceptados por la API (validados y acotados)."
+    "description": "Par√ümetros de generaci¬æn aceptados por la API (validados y acotados)."
    },
    "HTTPValidationError": {
     "properties": {
@@ -4452,6 +4554,39 @@
     ],
     "title": "ModelOut"
    },
+   "ModelSetupOut": {
+    "properties": {
+     "engine_ok": {
+      "type": "boolean",
+      "title": "Engine Ok"
+     },
+     "engine_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Engine Version"
+     },
+     "models": {
+      "items": {
+       "$ref": "#/components/schemas/RequiredModelOut"
+      },
+      "type": "array",
+      "title": "Models"
+     }
+    },
+    "type": "object",
+    "required": [
+     "engine_ok",
+     "engine_version",
+     "models"
+    ],
+    "title": "ModelSetupOut"
+   },
    "Page_ConversationOut_": {
     "properties": {
      "items": {
@@ -4525,6 +4660,79 @@
      "decision"
     ],
     "title": "PolicyUpdate"
+   },
+   "PullOut": {
+    "properties": {
+     "model": {
+      "type": "string",
+      "title": "Model"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "running",
+       "done",
+       "error",
+       "cancelled"
+      ],
+      "title": "Status"
+     },
+     "detail": {
+      "type": "string",
+      "title": "Detail"
+     },
+     "completed_bytes": {
+      "type": "integer",
+      "title": "Completed Bytes"
+     },
+     "total_bytes": {
+      "type": "integer",
+      "title": "Total Bytes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "model",
+     "status",
+     "detail",
+     "completed_bytes",
+     "total_bytes"
+    ],
+    "title": "PullOut"
+   },
+   "PullRequest": {
+    "properties": {
+     "model": {
+      "type": "string",
+      "pattern": "^([a-z0-9][a-z0-9_-]{0,63}/)?[a-z0-9][a-z0-9._-]{0,63}(:[A-Za-z0-9][A-Za-z0-9._-]{0,63})?$",
+      "title": "Model"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "model"
+    ],
+    "title": "PullRequest"
+   },
+   "PullStatusOut": {
+    "properties": {
+     "pull": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PullOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "pull"
+    ],
+    "title": "PullStatusOut"
    },
    "RefreshRequest": {
     "properties": {
@@ -4666,6 +4874,33 @@
      "created_at"
     ],
     "title": "ReportSummary"
+   },
+   "RequiredModelOut": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "purpose": {
+      "type": "string",
+      "enum": [
+       "chat",
+       "embeddings"
+      ],
+      "title": "Purpose"
+     },
+     "installed": {
+      "type": "boolean",
+      "title": "Installed"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "purpose",
+     "installed"
+    ],
+    "title": "RequiredModelOut"
    },
    "Role": {
     "type": "string",

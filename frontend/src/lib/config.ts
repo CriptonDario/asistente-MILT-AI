@@ -1,10 +1,23 @@
-/** Base de la API. En desarrollo, Vite hace de proxy de /api hacia el backend local. */
-export const API_BASE: string = import.meta.env.VITE_API_BASE ?? "/api/v1";
+const DEFAULT_BASE: string = import.meta.env.VITE_API_BASE ?? "/api/v1";
 
-/** URL del WebSocket de chat, derivada de API_BASE (relativa o absoluta). */
+let base = DEFAULT_BASE;
+
+/**
+ * Base de la API. En el navegador es relativa (Vite hace de proxy de /api en desarrollo);
+ * en la app de escritorio apunta al puerto que anuncia el backend local.
+ */
+export function apiBase(): string {
+  return base;
+}
+
+export function setBackendPort(port: number | null): void {
+  base = port === null ? DEFAULT_BASE : `http://127.0.0.1:${port}/api/v1`;
+}
+
+/** URL del WebSocket de chat, derivada de la base (relativa o absoluta). */
 export function chatSocketUrl(): string {
-  const base = new URL(API_BASE, window.location.href);
-  base.protocol = base.protocol === "https:" ? "wss:" : "ws:";
-  base.pathname = `${base.pathname.replace(/\/$/, "")}/ws/chat`;
-  return base.toString();
+  const url = new URL(base, window.location.href);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  url.pathname = `${url.pathname.replace(/\/$/, "")}/ws/chat`;
+  return url.toString();
 }

@@ -7,6 +7,7 @@ import { DocumentsPanel } from "../documents/DocumentsPanel";
 import { MemoryPanel } from "../memory/MemoryPanel";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import { ToolsPanel } from "../tools/ToolsPanel";
+import { SetupWizard } from "../setup/SetupWizard";
 import { Sidebar } from "./Sidebar";
 
 export function AppShell() {
@@ -64,6 +65,7 @@ export function AppShell() {
       {panel === "memory" && <MemoryPanel />}
       {panel === "documents" && <DocumentsPanel />}
       {panel === "tools" && <ToolsPanel />}
+      <SetupWizard />
     </div>
   );
 }

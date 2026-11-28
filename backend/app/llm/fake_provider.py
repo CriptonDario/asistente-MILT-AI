@@ -20,6 +20,7 @@ from app.llm.base import (
     ModelInfo,
     ModelNotFoundError,
     ProviderHealth,
+    PullProgress,
     TextDelta,
     ToolCallRequest,
     Usage,
@@ -51,12 +52,24 @@ class FakeLLMProvider:
         self.embed_delay = 0.0
         #: Cada elemento es una "vuelta" en la que el modelo pide esas herramientas.
         self.tool_rounds: list[list[ToolCallRequest]] = []
+        self.pull_delay = 0.0
+        self.pull_fail_with: Exception | None = None
 
     async def health(self) -> ProviderHealth:
         return ProviderHealth(ok=True, provider=self.name, version="fake", latency_ms=0)
 
     async def list_models(self) -> list[ModelInfo]:
         return [await self.get_model(name) for name in self.model_names]
+
+    async def pull(self, model: str) -> AsyncIterator[PullProgress]:
+        yield PullProgress(status="pulling manifest")
+        for done in (0, 50, 100):
+            await asyncio.sleep(self.pull_delay)
+            yield PullProgress(status="pulling", digest="sha256:a", total=100, completed=done)
+        if self.pull_fail_with is not None:
+            raise self.pull_fail_with
+        self.model_names.append(model)
+        yield PullProgress(status="success")
 
     async def get_model(self, name: str) -> ModelInfo:
         if name not in self.model_names:

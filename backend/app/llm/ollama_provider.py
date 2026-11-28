@@ -22,6 +22,7 @@ from app.llm.base import (
     ProviderError,
     ProviderHealth,
     ProviderUnavailableError,
+    PullProgress,
     TextDelta,
     ThinkingDelta,
     ToolCallRequest,
@@ -164,6 +165,47 @@ class OllamaProvider:
                     )
                 )
         return result
+
+    async def pull(self, model: str) -> AsyncIterator[PullProgress]:
+        """Descarga un modelo (``POST /api/pull``, NDJSON con el progreso por capa)."""
+        try:
+            async with self._client.stream(
+                "POST", "/api/pull", json={"model": model, "stream": True}
+            ) as response:
+                if response.status_code >= 400:
+                    await response.aread()
+                    raise _provider_error(self._error_message(response))
+                finished = False
+                async for line in response.aiter_lines():
+                    if not line.strip():
+                        continue
+                    try:
+                        data = json.loads(line)
+                    except ValueError as exc:
+                        raise ProviderError("Respuesta no válida de Ollama.") from exc
+                    if not isinstance(data, dict):
+                        continue
+                    if isinstance(data.get("error"), str):
+                        raise _provider_error(data["error"])
+                    status = str(data.get("status", ""))
+                    finished = finished or status == "success"
+                    total, completed = data.get("total"), data.get("completed")
+                    digest = data.get("digest")
+                    yield PullProgress(
+                        status=status,
+                        digest=digest if isinstance(digest, str) else None,
+                        total=total if isinstance(total, int) else None,
+                        completed=completed if isinstance(completed, int) else None,
+                    )
+                if not finished:
+                    raise ProviderError("La descarga se interrumpió antes de terminar.")
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            raise ProviderUnavailableError(
+                "No se puede conectar con Ollama. ¿Está en ejecución?"
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise ProviderError(f"La descarga se interrumpió: {type(exc).__name__}") from exc
+        self._model_cache.pop(model, None)
 
     async def get_model(self, name: str, *, size_hint: int | None = None) -> ModelInfo:
         cached = self._model_cache.get(name)

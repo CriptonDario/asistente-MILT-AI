@@ -23,7 +23,7 @@ Leyenda de permisos: 🔓 público · 👤 usuario autenticado · 🛡️ admin 
 | POST | `/auth/login` | 🔓 | `{email, password, device_name}` → `{access_token, expires_in}` + cookie `refresh` HttpOnly |
 | POST | `/auth/refresh` | 🔓 (cookie) | Rotación del refresh token. Con cookie exige la cabecera `X-MILT-Client: web` (CSRF). Si se reutiliza uno ya rotado en los últimos 10 s con la sesión viva → `409 refresh_in_progress` (carrera entre pestañas); fuera de esa ventana se revoca toda la familia |
 | POST | `/auth/logout` | 👤 | Revoca la sesión actual |
-| POST | `/auth/local-exchange` | 🏠 | Intercambia el token de arranque de Tauri por una sesión |
+| POST | `/auth/local-exchange` | 🏠 | Intercambia el token de arranque de Tauri (un solo uso) por una sesión del primer administrador. Cierra las sesiones anteriores del dispositivo «MILT Escritorio» |
 | GET | `/auth/me` | 👤 | Usuario actual |
 | PATCH | `/auth/me/password` | 👤 | Cambio de contraseña (revoca las demás sesiones) |
 | GET | `/sessions` | 👤 | Sesiones y dispositivos activos |
@@ -44,7 +44,9 @@ Leyenda de permisos: 🔓 público · 👤 usuario autenticado · 🛡️ admin 
 |--------|------|---------|-------------|
 | GET | `/models` | 👤 | Modelos disponibles por proveedor: `{provider, name, size, family, capabilities:[chat,tools,embed,vision]}` |
 | GET | `/models/{name}` | 👤 | Detalles (contexto máximo, cuantización) |
-| POST | `/models/pull` | 🛡️🏠 | Descarga un modelo en Ollama (progreso por WS). **Pendiente: Fase 6** (asistente de primer arranque) |
+| GET | `/models/setup` | 👤 | Primer arranque: `{engine_ok, engine_version, models:[{name, purpose, installed}]}` |
+| POST | `/models/pull` | 🛡️🏠 | `{model}` → 202. Descarga un modelo del registro oficial de Ollama (una a la vez; `409` si ya hay otra) |
+| GET / DELETE | `/models/pull` | 🛡️🏠 | Progreso (`{status, detail, completed_bytes, total_bytes}`) / cancelar |
 
 ## Conversaciones y mensajes
 

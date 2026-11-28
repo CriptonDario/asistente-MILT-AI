@@ -1,0 +1,58 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "MILT AI",
+  "version": "0.1.0",
+  "identifier": "ai.milt.desktop",
+  "build": {
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../../frontend/dist",
+    "beforeDevCommand": {
+      "script": "corepack pnpm dev",
+      "cwd": "../../frontend"
+    },
+    "beforeBuildCommand": {
+      "script": "corepack pnpm build",
+      "cwd": "../../frontend"
+    }
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data: blob:",
+        "font-src": "'self' data:",
+        "media-src": "'self' blob:",
+        "connect-src": "ipc: http://ipc.localhost http://127.0.0.1:* ws://127.0.0.1:*",
+        "object-src": "'none'",
+        "base-uri": "'none'",
+        "form-action": "'none'",
+        "frame-src": "'none'"
+      },
+      "capabilities": ["main"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "MILT AI",
+    "copyright": "MILT AI",
+    "shortDescription": "Asistente personal de IA local",
+    "longDescription": "MILT AI: asistente personal de inteligencia artificial que funciona en tu equipo.",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "resources": {
+      "../../backend/dist/milt-backend/": "milt-backend/"
+    },
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Spanish"],
+        "compression": "lzma"
+      }
+    }
+  }
+}

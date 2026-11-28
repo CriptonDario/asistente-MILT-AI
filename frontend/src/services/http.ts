@@ -1,4 +1,5 @@
-import { API_BASE } from "../lib/config";
+import { apiBase } from "../lib/config";
+import { desktop, isDesktop } from "../lib/desktop";
 import { useSession } from "../stores/session";
 import type { ProblemDetails, TokenResponse } from "../types/api";
 
@@ -38,24 +39,59 @@ export const CSRF_HEADERS = { "X-MILT-Client": "web" } as const;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Guarda una sesión nueva o renovada (en el escritorio, también su refresh token). */
+export async function acceptTokens(tokens: TokenResponse): Promise<void> {
+  if (isDesktop() && tokens.refresh_token) await desktop.setRefreshToken(tokens.refresh_token);
+  useSession.getState().setSession(tokens);
+}
+
+/** Cierra la sesión local y olvida el refresh token del escritorio. */
+export async function dropSession(): Promise<void> {
+  useSession.getState().clear();
+  if (isDesktop()) await desktop.setRefreshToken(null);
+}
+
+function postAuth(path: string, body?: unknown): Promise<Response> {
+  return fetch(`${apiBase()}${path}`, {
+    method: "POST",
+    // El escritorio no usa cookies: la interfaz y el backend son orígenes distintos.
+    credentials: isDesktop() ? "omit" : "include",
+    headers: body
+      ? { ...CSRF_HEADERS, "Content-Type": "application/json" }
+      : { ...CSRF_HEADERS },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+}
+
+/** Petición que renueva la sesión, o ``null`` si no hay con qué (escritorio sin sesión). */
+async function refreshRequest(): Promise<Response | null> {
+  if (!isDesktop()) return postAuth("/auth/refresh");
+  const refreshToken = await desktop.getRefreshToken();
+  if (refreshToken) return postAuth("/auth/refresh", { refresh_token: refreshToken });
+  // Primera carga: se canjea el token de arranque (un solo uso) por una sesión.
+  const bootstrap = await desktop.takeBootstrapToken();
+  return bootstrap ? postAuth("/auth/local-exchange", { token: bootstrap }) : null;
+}
+
 async function doRefresh(attempt = 0): Promise<string | null> {
   try {
-    const response = await fetch(`${API_BASE}/auth/refresh`, {
-      method: "POST",
-      credentials: "include",
-      headers: CSRF_HEADERS,
-    });
-    if (response.status === 409 && attempt === 0) {
+    const response = await refreshRequest();
+    if (!response) {
+      useSession.getState().clear();
+      return null;
+    }
+    if (response.status === 409 && attempt === 0 && !isDesktop()) {
       // Otra pestaña acaba de rotar el token: la cookie ya es la nueva, se reintenta.
       await sleep(400);
       return doRefresh(1);
     }
     if (!response.ok) {
-      useSession.getState().clear();
+      // Un fallo del servidor (5xx) no invalida la sesión; un rechazo (4xx), sí.
+      if (response.status < 500) await dropSession();
       return null;
     }
     const tokens = (await response.json()) as TokenResponse;
-    useSession.getState().setSession(tokens);
+    await acceptTokens(tokens);
     return tokens.access_token;
   } catch {
     // Sin red: no se cierra la sesión local, simplemente no hay token nuevo.
@@ -104,7 +140,7 @@ export interface RequestOptions {
 }
 
 function buildUrl(path: string, query?: RequestOptions["query"]): string {
-  const url = `${API_BASE}${path}`;
+  const url = `${apiBase()}${path}`;
   if (!query) return url;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
@@ -138,7 +174,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       method,
       headers,
       body: payload,
-      credentials: "include",
+      credentials: isDesktop() ? "omit" : "include",
       signal,
     });
   };

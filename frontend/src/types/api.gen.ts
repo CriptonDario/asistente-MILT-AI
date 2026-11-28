@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Health
-         * @description *Liveness* p�blico: no revela informaci�n interna.
+         * @description *Liveness* p·blico: no revela informaci¾n interna.
          */
         get: operations["health_api_v1_health_get"];
         put?: never;
@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * Setup Status
-         * @description P�blico: indica a la interfaz si debe mostrar "crear administrador" o el login.
+         * @description P·blico: indica a la interfaz si debe mostrar "crear administrador" o el login.
          */
         get: operations["setup_status_api_v1_system_setup_get"];
         put?: never;
@@ -204,7 +204,7 @@ export interface paths {
         head?: never;
         /**
          * Change Password
-         * @description Cambia la contrase�a y cierra todas las dem�s sesiones.
+         * @description Cambia la contrase±a y cierra todas las demßs sesiones.
          */
         patch: operations["change_password_api_v1_auth_me_password_patch"];
         trace?: never;
@@ -306,12 +306,54 @@ export interface paths {
         };
         /**
          * List Models
-         * @description Modelos instalados. Devuelve 503 si el motor de IA no est� disponible.
+         * @description Modelos instalados. Devuelve 503 si el motor de IA no estß disponible.
          */
         get: operations["list_models_api_v1_models_get"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Model Setup
+         * @description Estado del primer arranque: ┐estß el motor de IA y los modelos que usa MILT?
+         */
+        get: operations["model_setup_api_v1_models_setup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/pull": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pull Status */
+        get: operations["pull_status_api_v1_models_pull_get"];
+        put?: never;
+        /**
+         * Start Pull
+         * @description Descarga un modelo del registro oficial (solo administradores y en local).
+         */
+        post: operations["start_pull_api_v1_models_pull_post"];
+        /** Cancel Pull */
+        delete: operations["cancel_pull_api_v1_models_pull_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -580,7 +622,7 @@ export interface paths {
         put?: never;
         /**
          * Extract From Conversation
-         * @description Pide al modelo que proponga recuerdos de una conversaci�n (quedan como sugerencias).
+         * @description Pide al modelo que proponga recuerdos de una conversaci¾n (quedan como sugerencias).
          */
         post: operations["extract_from_conversation_api_v1_memories_extract_post"];
         delete?: never;
@@ -816,7 +858,10 @@ export interface paths {
         get: operations["get_allowed_roots_api_v1_settings_allowed_roots_get"];
         /**
          * Set Allowed Roots
-         * @description Carpetas a las que pueden acceder las herramientas (solo en el equipo local).
+         * @description Carpetas a las que pueden acceder las herramientas (solo administrador, en local).
+         *
+         *     Autorizar una carpeta da acceso de lectura a todo lo que contiene: no puede hacerlo
+         *     cualquier usuario de la instalaci¾n.
          */
         put: operations["set_allowed_roots_api_v1_settings_allowed_roots_put"];
         post?: never;
@@ -858,7 +903,7 @@ export interface paths {
         put?: never;
         /**
          * Reauthorize Script
-         * @description Acepta la versi�n actual del archivo tras revisarla (recalcula el hash).
+         * @description Acepta la versi¾n actual del archivo tras revisarla (recalcula el hash).
          */
         post: operations["reauthorize_script_api_v1_automation_scripts__script_id__reauthorize_post"];
         delete?: never;
@@ -1375,7 +1420,7 @@ export interface components {
         };
         /**
          * GenerationParams
-         * @description Par�metros de generaci�n aceptados por la API (validados y acotados).
+         * @description Parßmetros de generaci¾n aceptados por la API (validados y acotados).
          */
         GenerationParams: {
             /** Temperature */
@@ -1633,6 +1678,15 @@ export interface components {
             /** Is Default */
             is_default: boolean;
         };
+        /** ModelSetupOut */
+        ModelSetupOut: {
+            /** Engine Ok */
+            engine_ok: boolean;
+            /** Engine Version */
+            engine_version: string | null;
+            /** Models */
+            models: components["schemas"]["RequiredModelOut"][];
+        };
         /** Page[ConversationOut] */
         Page_ConversationOut_: {
             /** Items */
@@ -1654,6 +1708,31 @@ export interface components {
              * @enum {string}
              */
             decision: "auto" | "confirm" | "deny" | "default";
+        };
+        /** PullOut */
+        PullOut: {
+            /** Model */
+            model: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "done" | "error" | "cancelled";
+            /** Detail */
+            detail: string;
+            /** Completed Bytes */
+            completed_bytes: number;
+            /** Total Bytes */
+            total_bytes: number;
+        };
+        /** PullRequest */
+        PullRequest: {
+            /** Model */
+            model: string;
+        };
+        /** PullStatusOut */
+        PullStatusOut: {
+            pull: components["schemas"]["PullOut"] | null;
         };
         /** RefreshRequest */
         RefreshRequest: {
@@ -1708,6 +1787,18 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** RequiredModelOut */
+        RequiredModelOut: {
+            /** Name */
+            name: string;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "chat" | "embeddings";
+            /** Installed */
+            installed: boolean;
         };
         /**
          * Role
@@ -2515,6 +2606,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelOut"][];
+                };
+            };
+        };
+    };
+    model_setup_api_v1_models_setup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelSetupOut"];
+                };
+            };
+        };
+    };
+    pull_status_api_v1_models_pull_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullStatusOut"];
+                };
+            };
+        };
+    };
+    start_pull_api_v1_models_pull_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PullRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_pull_api_v1_models_pull_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullStatusOut"];
                 };
             };
         };

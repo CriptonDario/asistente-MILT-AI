@@ -113,12 +113,23 @@ class WhisperTranscriber:
 
             self.download_root.mkdir(parents=True, exist_ok=True)
             started = time.perf_counter()
-            self._model = WhisperModel(
-                self.model_name,
-                device="cpu",
-                compute_type="int8",
-                download_root=str(self.download_root),
-            )
+
+            def load(*, local_only: bool) -> Any:
+                return WhisperModel(
+                    self.model_name,
+                    device="cpu",
+                    compute_type="int8",
+                    download_root=str(self.download_root),
+                    local_files_only=local_only,
+                )
+
+            try:
+                # Con el modelo ya descargado no se contacta con Hugging Face (sin esto se
+                # consulta en cada arranque y, sin conexión, se espera a que falle).
+                self._model = load(local_only=True)
+            except Exception:
+                log.info("whisper_download", model=self.model_name)
+                self._model = load(local_only=False)
             log.info(
                 "whisper_loaded",
                 model=self.model_name,

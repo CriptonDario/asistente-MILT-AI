@@ -17,6 +17,7 @@ htmlcov/
 build/
 dist/
 *.spec
+!backend/milt-backend.spec
 
 # --- Datos locales de MILT (nunca en el repositorio) ---
 data/
@@ -48,3 +49,4 @@ Thumbs.db
 
 # --- Claude Code (local) ---
 .claude/settings.local.json
+desktop/src-tauri/gen/

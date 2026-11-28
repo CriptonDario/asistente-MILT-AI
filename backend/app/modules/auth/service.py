@@ -35,6 +35,7 @@ INVALID_CREDENTIALS = "Correo o contraseña incorrectos, o la cuenta está bloqu
 MAX_LOCKOUT_MINUTES = 60
 #: Ventana en la que un refresh token recién rotado no se considera robado (carreras).
 REFRESH_GRACE = timedelta(seconds=10)
+DESKTOP_DEVICE_NAME = "MILT Escritorio"
 
 
 class RefreshInProgressError(ConflictError):
@@ -393,10 +394,28 @@ class AuthService:
             )
             raise UnauthorizedError("El token local ya se ha utilizado.")
         self.state.local_bootstrap_consumed = True
-        device = Device(user_id=user.id, name="MILT Escritorio", platform="windows")
+        # Cada arranque abre una sesión nueva: se reutiliza el dispositivo y se cierran las
+        # anteriores (30 días de vida cada una), que ya nadie tiene en memoria.
+        device = (
+            await self.db.execute(
+                select(Device)
+                .where(Device.user_id == user.id, Device.name == DESKTOP_DEVICE_NAME)
+                .order_by(Device.created_at)
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if device is None:
+            device = Device(user_id=user.id, name=DESKTOP_DEVICE_NAME, platform="windows")
+            self.db.add(device)
+            await self.db.flush()
+        else:
+            await self.db.execute(
+                update(RefreshToken)
+                .where(RefreshToken.device_id == device.id, RefreshToken.revoked_at.is_(None))
+                .values(revoked_at=utcnow())
+                .execution_options(synchronize_session=False)
+            )
         device.last_seen_at = utcnow()
-        self.db.add(device)
-        await self.db.flush()
         tokens = self._issue(
             user, family_id=uuid.uuid4(), device_id=device.id, ip=ip, ua=user_agent
         )

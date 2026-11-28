@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
 
-BACKEND_DIR = Path(__file__).resolve().parents[2]
+#: En el ejecutable congelado (PyInstaller), los datos están en ``sys._MEIPASS``.
+BACKEND_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
 
 
 def alembic_config(database_url: str) -> Config:

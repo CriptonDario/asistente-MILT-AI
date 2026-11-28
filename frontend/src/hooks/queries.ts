@@ -44,6 +44,30 @@ export function useModels() {
   return useQuery({ queryKey: queryKeys.models, queryFn: modelsApi.list, staleTime: 60_000 });
 }
 
+/** Estado del primer arranque; mientras falte algo, se comprueba cada pocos segundos. */
+export function useModelSetup(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.modelSetup,
+    queryFn: modelsApi.setup,
+    enabled,
+    staleTime: 60_000,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      return data && !(data.engine_ok && data.models.every((m) => m.installed)) ? 5_000 : false;
+    },
+  });
+}
+
+export function usePull(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.pull,
+    queryFn: modelsApi.pullStatus,
+    enabled,
+    staleTime: 0,
+    refetchInterval: (query) => (query.state.data?.pull?.status === "running" ? 1_000 : false),
+  });
+}
+
 export function useSettings() {
   return useQuery({ queryKey: queryKeys.settings, queryFn: settingsApi.get });
 }

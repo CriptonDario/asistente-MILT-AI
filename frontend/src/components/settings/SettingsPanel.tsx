@@ -7,8 +7,7 @@ import { useModels, useSessions, useSettings, useUpdateSettings } from "../../ho
 import { cn } from "../../lib/cn";
 import { timeAgo } from "../../lib/format";
 import { authApi } from "../../services/endpoints";
-import { errorMessage } from "../../services/http";
-import { useSession } from "../../stores/session";
+import { dropSession, errorMessage } from "../../services/http";
 import { useUi } from "../../stores/ui";
 import type { Theme } from "../../types/api";
 import { Button } from "../ui/Button";
@@ -33,7 +32,7 @@ export async function logout(navigate: (to: string) => void) {
     // Aunque falle la llamada, se cierra la sesión local.
   }
   chatSocket.close();
-  useSession.getState().clear();
+  await dropSession();
   queryClient.clear();
   navigate("/login");
 }
