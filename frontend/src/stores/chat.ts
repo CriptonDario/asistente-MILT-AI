@@ -52,6 +52,20 @@ function upsertTool(
   return next;
 }
 
+/**
+ * Qué hacer al pulsar «Reintentar» en una respuesta fallida: si el mensaje del usuario no
+ * llegó a guardarse (el fallo fue antes de empezar), no hay nada que regenerar y se vuelve
+ * a enviar el mismo texto.
+ */
+export function retryAction(
+  stream: StreamState | undefined,
+): { kind: "resend"; text: string } | { kind: "regenerate" } {
+  if (stream && !stream.userMessageId && stream.userContent) {
+    return { kind: "resend", text: stream.userContent };
+  }
+  return { kind: "regenerate" };
+}
+
 export function newStream(
   requestId: string,
   conversationId: string,

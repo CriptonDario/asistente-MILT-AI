@@ -27,6 +27,8 @@ REFRESH_COOKIE = "milt_refresh"
 REFRESH_COOKIE_PATH = "/api/v1/auth"
 CSRF_HEADER = "X-MILT-Client"
 CSRF_HEADER_VALUE = "web"
+#: App de escritorio: crear el primer administrador exige el token de arranque.
+BOOTSTRAP_HEADER = "X-MILT-Bootstrap"
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 sessions_router = APIRouter(prefix="/sessions", tags=["auth"])
@@ -72,7 +74,9 @@ def _token_response(
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 async def register(body: RegisterRequest, request: Request, db: DbDep, state: StateDep) -> UserOut:
     """Crea una cuenta. La primera cuenta del sistema se convierte en administradora."""
-    user = await AuthService(db, state).register(body, ip=client_ip(request))
+    user = await AuthService(db, state).register(
+        body, ip=client_ip(request), bootstrap_token=request.headers.get(BOOTSTRAP_HEADER)
+    )
     return UserOut.model_validate(user)
 
 

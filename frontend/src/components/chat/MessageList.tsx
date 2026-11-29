@@ -10,6 +10,8 @@ interface MessageListProps {
   messages: Message[];
   stream: StreamState | undefined;
   onRegenerate: () => void;
+  /** Reintentar una respuesta fallida (por defecto, regenerar). */
+  onRetry?: () => void;
   onDeleteMessage: (id: string) => void;
   onDismissStream: () => void;
   onConfirmTool?: (callId: string, approved: boolean) => void;
@@ -29,6 +31,7 @@ export function MessageList({
   messages,
   stream,
   onRegenerate,
+  onRetry,
   onDeleteMessage,
   onDismissStream,
   onConfirmTool,
@@ -79,7 +82,7 @@ export function MessageList({
           {showStream && stream && (
             <StreamingMessage
               stream={stream}
-              onRetry={onRegenerate}
+              onRetry={onRetry ?? onRegenerate}
               onDismiss={onDismissStream}
               onConfirmTool={onConfirmTool}
             />

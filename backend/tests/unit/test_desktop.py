@@ -163,7 +163,10 @@ def test_sidecar_end_to_end(tmp_path: Path, sidecars: list[Sidecar]) -> None:
 
     # Primer arranque: crear administrador y canjear el token de un solo uso.
     admin = {"email": "a@milt.local", "display_name": "Ana", "password": "Clave-Segura-2026-x"}
-    request(port, "/auth/register", admin).close()
+    with pytest.raises(urllib.error.HTTPError) as unclaimed:
+        request(port, "/auth/register", admin)  # sin el token de arranque: no
+    assert unclaimed.value.code == 403
+    request(port, "/auth/register", admin, **{"X-MILT-Bootstrap": TOKEN}).close()
     with request(port, "/auth/local-exchange", {"token": TOKEN}) as response:
         assert json.load(response)["refresh_token"]
     with pytest.raises(urllib.error.HTTPError) as reused:
@@ -201,3 +204,19 @@ def test_startup_failure_is_announced(tmp_path: Path, sidecars: list[Sidecar]) -
     event = sidecar.hello()
     assert event["event"] == "error" and "backend.log" in event["detail"]
     assert sidecar.process.wait(20) != 0
+
+
+def test_missing_packaged_resources_fail_at_startup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Si el ejecutable se empaqueta sin las plantillas, debe fallar al arrancar (con un
+    # motivo claro), no con «Error interno» al enviar el primer mensaje.
+    from app.agents import profiles
+
+    profiles._load_template.cache_clear()
+    monkeypatch.setattr(profiles, "_PROMPTS_DIR", tmp_path / "no-existe")
+    with pytest.raises(FileNotFoundError):
+        profiles.check_resources()
+    profiles._load_template.cache_clear()
+    monkeypatch.undo()
+    profiles.check_resources()

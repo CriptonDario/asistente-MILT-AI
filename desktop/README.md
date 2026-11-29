@@ -33,11 +33,12 @@ milt-desktop.exe (Rust)                       milt-backend.exe (PyInstaller)
   ── stdin:  {"token": "...", "dev": false} ─▶
                                                abre un puerto libre en 127.0.0.1
   ◀─ stdout: {"event":"ready","port":50123} ──
-  WebView: canjea el token en /auth/local-exchange
+  sesión: el proceso nativo canjea el token y renueva la sesión;
+          la página solo recibe el access token
   al cerrar: cierra stdin ───────────────────▶ apagado ordenado
 ```
 
-- `src/backend.rs`: supervisor. Reinicia el backend si se cae (3 veces en 5 minutos) y explica por qué no arranca.
+- `src/backend.rs`: supervisor y sesión. Reinicia el backend si se cae (3 veces en 5 minutos), explica por qué no arranca y lo mete en un Job Object para que sus procesos mueran con la app.
 - `src/ollama.rs`: detectar, abrir e instalar Ollama, siempre con programas y argumentos fijos.
 - `src/main.rs`: ventana, comandos y navegación restringida a la propia interfaz.
 

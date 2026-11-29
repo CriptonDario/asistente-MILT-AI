@@ -41,57 +41,53 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Guarda una sesión nueva o renovada (en el escritorio, también su refresh token). */
 export async function acceptTokens(tokens: TokenResponse): Promise<void> {
-  if (isDesktop() && tokens.refresh_token) await desktop.setRefreshToken(tokens.refresh_token);
-  useSession.getState().setSession(tokens);
+  if (isDesktop() && tokens.refresh_token) await desktop.sessionLogin(tokens.refresh_token);
+  useSession.getState().setSession({ ...tokens, refresh_token: null });
 }
 
-/** Cierra la sesión local y olvida el refresh token del escritorio. */
+/** Cierra la sesión local (en el escritorio, ya no se vuelve a entrar sin contraseña). */
 export async function dropSession(): Promise<void> {
   useSession.getState().clear();
-  if (isDesktop()) await desktop.setRefreshToken(null);
+  if (isDesktop()) await desktop.sessionLogout();
 }
 
-function postAuth(path: string, body?: unknown): Promise<Response> {
-  return fetch(`${apiBase()}${path}`, {
-    method: "POST",
-    // El escritorio no usa cookies: la interfaz y el backend son orígenes distintos.
-    credentials: isDesktop() ? "omit" : "include",
-    headers: body
-      ? { ...CSRF_HEADERS, "Content-Type": "application/json" }
-      : { ...CSRF_HEADERS },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-}
-
-/** Petición que renueva la sesión, o ``null`` si no hay con qué (escritorio sin sesión). */
-async function refreshRequest(): Promise<Response | null> {
-  if (!isDesktop()) return postAuth("/auth/refresh");
-  const refreshToken = await desktop.getRefreshToken();
-  if (refreshToken) return postAuth("/auth/refresh", { refresh_token: refreshToken });
-  // Primera carga: se canjea el token de arranque (un solo uso) por una sesión.
-  const bootstrap = await desktop.takeBootstrapToken();
-  return bootstrap ? postAuth("/auth/local-exchange", { token: bootstrap }) : null;
+/** Escritorio: la renovación completa ocurre en el proceso nativo. */
+async function nativeRefresh(): Promise<string | null> {
+  let reply;
+  try {
+    reply = await desktop.refreshSession();
+  } catch {
+    return null; // sin conexión (p. ej. el backend se está reiniciando): no se cierra
+  }
+  if (reply.status === 200) {
+    const tokens = reply.body as TokenResponse;
+    useSession.getState().setSession(tokens);
+    return tokens.access_token;
+  }
+  if (reply.status < 500) useSession.getState().clear();
+  return null;
 }
 
 async function doRefresh(attempt = 0): Promise<string | null> {
+  if (isDesktop()) return nativeRefresh();
   try {
-    const response = await refreshRequest();
-    if (!response) {
-      useSession.getState().clear();
-      return null;
-    }
-    if (response.status === 409 && attempt === 0 && !isDesktop()) {
+    const response = await fetch(`${apiBase()}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      headers: CSRF_HEADERS,
+    });
+    if (response.status === 409 && attempt === 0) {
       // Otra pestaña acaba de rotar el token: la cookie ya es la nueva, se reintenta.
       await sleep(400);
       return doRefresh(1);
     }
     if (!response.ok) {
       // Un fallo del servidor (5xx) no invalida la sesión; un rechazo (4xx), sí.
-      if (response.status < 500) await dropSession();
+      if (response.status < 500) useSession.getState().clear();
       return null;
     }
     const tokens = (await response.json()) as TokenResponse;
-    await acceptTokens(tokens);
+    useSession.getState().setSession(tokens);
     return tokens.access_token;
   } catch {
     // Sin red: no se cierra la sesión local, simplemente no hay token nuevo.

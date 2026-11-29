@@ -110,10 +110,13 @@ def client_factory(tmp_path: Path) -> Iterator[Callable[..., TestClient]]:
 
 
 # --------------------------------------------------------------------------- helpers
-def register(client: TestClient, email: str, password: str, name: str = "Tester") -> Any:
+def register(
+    client: TestClient, email: str, password: str, name: str = "Tester", *, bootstrap: str = ""
+) -> Any:
     return client.post(
         f"{API}/auth/register",
         json={"email": email, "password": password, "display_name": name},
+        headers={"X-MILT-Bootstrap": bootstrap} if bootstrap else None,
     )
 
 

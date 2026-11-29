@@ -214,7 +214,8 @@ def test_local_exchange(client_factory: Callable[..., TestClient]) -> None:
     client = client_factory(local_bootstrap_token=SecretStr(bootstrap))
     assert client.post(f"{API}/auth/local-exchange", json={"token": bootstrap}).status_code == 409
 
-    register(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    assert register(client, ADMIN_EMAIL, ADMIN_PASSWORD).status_code == 403
+    register(client, ADMIN_EMAIL, ADMIN_PASSWORD, bootstrap=bootstrap)
     assert client.post(f"{API}/auth/local-exchange", json={"token": "x" * 40}).status_code == 401
     response = client.post(f"{API}/auth/local-exchange", json={"token": bootstrap})
     assert response.status_code == 200

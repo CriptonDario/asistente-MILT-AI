@@ -124,7 +124,7 @@ def test_failed_regenerate_keeps_previous_answer(
 def test_local_bootstrap_token_is_single_use(client_factory: Callable[..., TestClient]) -> None:
     bootstrap = "b" * 40
     client = client_factory(local_bootstrap_token=SecretStr(bootstrap))
-    register(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    register(client, ADMIN_EMAIL, ADMIN_PASSWORD, bootstrap=bootstrap)
     assert client.post(f"{API}/auth/local-exchange", json={"token": bootstrap}).status_code == 200
     again = client.post(f"{API}/auth/local-exchange", json={"token": bootstrap})
     assert again.status_code == 401

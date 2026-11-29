@@ -19,7 +19,7 @@ Leyenda de permisos: 🔓 público · 👤 usuario autenticado · 🛡️ admin 
 
 | Método | Ruta | Permiso | Descripción |
 |--------|------|---------|-------------|
-| POST | `/auth/register` | 🔓🌐 (si el registro está abierto) / 🛡️ | Crear cuenta |
+| POST | `/auth/register` | 🔓🌐 (si el registro está abierto) / 🛡️ | Crear cuenta. Con el backend de escritorio, el primer administrador exige la cabecera `X-MILT-Bootstrap` con el token de arranque |
 | POST | `/auth/login` | 🔓 | `{email, password, device_name}` → `{access_token, expires_in}` + cookie `refresh` HttpOnly |
 | POST | `/auth/refresh` | 🔓 (cookie) | Rotación del refresh token. Con cookie exige la cabecera `X-MILT-Client: web` (CSRF). Si se reutiliza uno ya rotado en los últimos 10 s con la sesión viva → `409 refresh_in_progress` (carrera entre pestañas); fuera de esa ventana se revoca toda la familia |
 | POST | `/auth/logout` | 👤 | Revoca la sesión actual |

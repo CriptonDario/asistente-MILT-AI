@@ -35,6 +35,13 @@ def _load_template(name: str) -> str:
     return (_PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8")
 
 
+def check_resources() -> None:
+    """Falla al arrancar (y no al primer mensaje) si falta una plantilla, p. ej. porque
+    no se incluyó al empaquetar el ejecutable."""
+    for name in ("general",):
+        _load_template(name)
+
+
 def build_system_prompt(profile: str, *, user_name: str, today: date | None = None) -> str:
     base = _load_template("general").format(
         user_name=user_name or "el usuario",

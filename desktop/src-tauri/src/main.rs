@@ -6,7 +6,7 @@ mod ollama;
 
 use std::path::PathBuf;
 
-use backend::{Backend, Launch, Status};
+use backend::{Backend, Launch, Reply, Status};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
@@ -14,41 +14,46 @@ use tauri_plugin_opener::OpenerExt;
 const BACKEND_EVENT: &str = "backend-status";
 
 // ------------------------------------------------------------------ comandos (IPC)
-#[tauri::command]
+// Todos en un hilo aparte (`async`): ninguno bloquea la ventana.
+#[tauri::command(async)]
 fn backend_status(backend: State<'_, Backend>) -> Status {
     backend.status()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn backend_retry(backend: State<'_, Backend>) {
     backend.start();
 }
 
-#[tauri::command]
-fn take_bootstrap_token(backend: State<'_, Backend>) -> Option<String> {
-    backend.take_bootstrap_token()
+/// Renueva la sesión. La respuesta no incluye el refresh token: se queda en este proceso.
+#[tauri::command(async)]
+fn session_refresh(backend: State<'_, Backend>) -> Result<Reply, String> {
+    backend.refresh_session()
 }
 
-#[tauri::command]
-fn get_refresh_token(backend: State<'_, Backend>) -> Option<String> {
-    backend.refresh_token()
+/// Tras iniciar sesión con contraseña: guarda su refresh token aquí.
+#[tauri::command(async)]
+fn session_login(backend: State<'_, Backend>, refresh_token: String) -> Result<(), String> {
+    backend.accept_login(refresh_token)
 }
 
-#[tauri::command]
-fn set_refresh_token(backend: State<'_, Backend>, token: Option<String>) -> Result<(), String> {
-    if token.as_ref().is_some_and(|t| t.len() > 512) {
-        return Err("Token demasiado largo.".into());
-    }
-    backend.set_refresh_token(token);
-    Ok(())
+#[tauri::command(async)]
+fn session_logout(backend: State<'_, Backend>) {
+    backend.sign_out();
 }
 
-#[tauri::command]
+/// Crear el primer administrador (el backend exige el token de arranque).
+#[tauri::command(async)]
+fn register_admin(backend: State<'_, Backend>, body: serde_json::Value) -> Result<Reply, String> {
+    backend.register_admin(body)
+}
+
+#[tauri::command(async)]
 fn ollama_info() -> ollama::OllamaInfo {
     ollama::info()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn ollama_start() -> Result<(), String> {
     ollama::start()
 }
@@ -60,7 +65,7 @@ async fn ollama_install() -> Result<(), String> {
         .map_err(|e| e.to_string())?
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn ollama_download_page(app: AppHandle) {
     open_external(&app, ollama::DOWNLOAD_PAGE);
 }
@@ -138,9 +143,10 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             backend_status,
             backend_retry,
-            take_bootstrap_token,
-            get_refresh_token,
-            set_refresh_token,
+            session_refresh,
+            session_login,
+            session_logout,
+            register_admin,
             ollama_info,
             ollama_start,
             ollama_install,

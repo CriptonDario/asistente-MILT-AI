@@ -19,7 +19,7 @@ import {
 import { voiceApi } from "../services/endpoints";
 import { useChatActions, useStream } from "../hooks/useChat";
 import { errorMessage } from "../services/http";
-import { isActive } from "../stores/chat";
+import { isActive, retryAction } from "../stores/chat";
 import { useSession } from "../stores/session";
 import { useUi } from "../stores/ui";
 
@@ -96,6 +96,15 @@ export function ChatPage() {
           messages={messages.data ?? []}
           stream={stream}
           onRegenerate={() => void regenerate(conversationId)}
+          onRetry={() => {
+            const action = retryAction(stream);
+            if (action.kind === "resend") {
+              dismiss(conversationId);
+              void send(conversationId, action.text);
+            } else {
+              void regenerate(conversationId);
+            }
+          }}
           onDeleteMessage={(id) => deleteMessage.mutate(id)}
           onDismissStream={() => dismiss(conversationId)}
           onConfirmTool={confirmTool}

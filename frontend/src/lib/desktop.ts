@@ -16,6 +16,11 @@ export interface OllamaInfo {
   can_install: boolean;
 }
 
+export interface NativeReply {
+  status: number;
+  body: unknown;
+}
+
 export const isDesktop = (): boolean => isTauri();
 
 export const desktop = {
@@ -23,10 +28,14 @@ export const desktop = {
   onBackendStatus: (handler: (status: BackendStatus) => void) =>
     listen<BackendStatus>("backend-status", (event) => handler(event.payload)),
   retryBackend: () => invoke<void>("backend_retry"),
-  /** Token de arranque: solo se puede obtener una vez por arranque del backend. */
-  takeBootstrapToken: () => invoke<string | null>("take_bootstrap_token"),
-  getRefreshToken: () => invoke<string | null>("get_refresh_token"),
-  setRefreshToken: (token: string | null) => invoke<void>("set_refresh_token", { token }),
+  /**
+   * Renueva la sesión en el proceso nativo (con su refresh token o el token de arranque).
+   * Los tokens de larga duración nunca llegan a la página. Falla si no hay conexión.
+   */
+  refreshSession: () => invoke<NativeReply>("session_refresh"),
+  sessionLogin: (refreshToken: string) => invoke<void>("session_login", { refreshToken }),
+  sessionLogout: () => invoke<void>("session_logout"),
+  registerAdmin: (body: unknown) => invoke<NativeReply>("register_admin", { body }),
   ollamaInfo: () => invoke<OllamaInfo>("ollama_info"),
   ollamaStart: () => invoke<void>("ollama_start"),
   ollamaInstall: () => invoke<void>("ollama_install"),

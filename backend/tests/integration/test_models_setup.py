@@ -146,8 +146,18 @@ def test_each_desktop_start_replaces_the_previous_session(
 ) -> None:
     token = "t" * 43
     client = client_factory(local_bootstrap_token=SecretStr(token))
-    register(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    desktop_register(client, token)
     web = login(client, ADMIN_EMAIL, ADMIN_PASSWORD).json()
+    # Un inicio de sesión con contraseña desde el escritorio (otro dispositivo, mismo nombre).
+    typed = client.post(
+        f"{API}/auth/login",
+        json={
+            "email": ADMIN_EMAIL,
+            "password": ADMIN_PASSWORD,
+            "device_name": "MILT Escritorio",
+            "use_cookie": False,
+        },
+    ).json()
     sessions = []
     for _ in range(3):
         client.app.state.milt.local_bootstrap_consumed = False  # type: ignore[attr-defined]
@@ -157,6 +167,47 @@ def test_each_desktop_start_replaces_the_previous_session(
     assert sum(s["device_name"] == "MILT Escritorio" for s in listed) == 1
     old = client.post(f"{API}/auth/refresh", json={"refresh_token": sessions[0]["refresh_token"]})
     assert old.status_code in (401, 409)
+    typed_again = client.post(f"{API}/auth/refresh", json={"refresh_token": typed["refresh_token"]})
+    assert typed_again.status_code == 401, "también se cierran las de contraseña del escritorio"
     # Las sesiones de otros dispositivos (navegador) no se tocan.
     me = client.get(f"{API}/auth/me", headers=auth_headers(web["access_token"]))
     assert me.status_code == 200
+
+
+def desktop_register(client: TestClient, token: str) -> None:
+    body = {"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD, "display_name": "Ana"}
+    response = client.post(f"{API}/auth/register", json=body, headers={"X-MILT-Bootstrap": token})
+    assert response.status_code == 201, response.text
+
+
+def test_desktop_first_admin_requires_the_bootstrap_token(
+    client_factory: Callable[..., TestClient],
+) -> None:
+    token = "t" * 43
+    client = client_factory(local_bootstrap_token=SecretStr(token), allow_registration=False)
+    body = {"email": "intruso@x.local", "password": ADMIN_PASSWORD, "display_name": "X"}
+    for headers in ({}, {"X-MILT-Bootstrap": "x" * 43}):
+        denied = client.post(f"{API}/auth/register", json=body, headers=headers)
+        assert denied.status_code == 403
+    desktop_register(client, token)
+    # El token no se gasta al registrar: luego sirve para entrar sin contraseña.
+    assert client.post(f"{API}/auth/local-exchange", json={"token": token}).status_code == 200
+
+
+def test_failed_exchange_does_not_burn_the_token(
+    client_factory: Callable[..., TestClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.auth.service import AuthService
+
+    token = "t" * 43
+    client = client_factory(local_bootstrap_token=SecretStr(token))
+    desktop_register(client, token)
+
+    async def broken(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("base de datos bloqueada")
+
+    monkeypatch.setattr(AuthService, "_desktop_session", broken)
+    with pytest.raises(RuntimeError):
+        client.post(f"{API}/auth/local-exchange", json={"token": token})
+    monkeypatch.undo()
+    assert client.post(f"{API}/auth/local-exchange", json={"token": token}).status_code == 200

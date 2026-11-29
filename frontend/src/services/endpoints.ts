@@ -15,6 +15,7 @@ import type {
   MessagePage,
   ModelInfo,
   ModelSetup,
+  ProblemDetails,
   PullStatus,
   Report,
   ReportSummary,
@@ -33,14 +34,19 @@ import type {
   User,
   UserSettings,
 } from "../types/api";
-import { isDesktop } from "../lib/desktop";
-import { api } from "./http";
+import { desktop, isDesktop } from "../lib/desktop";
+import { ApiError, api } from "./http";
 
 // ------------------------------------------------------------------- auth
 export const authApi = {
   setup: () => api<SetupStatus>("/system/setup", { auth: false }),
-  register: (body: { email: string; password: string; display_name: string }) =>
-    api<User>("/auth/register", { method: "POST", body, auth: false }),
+  register: async (body: { email: string; password: string; display_name: string }) => {
+    if (!isDesktop()) return api<User>("/auth/register", { method: "POST", body, auth: false });
+    // Escritorio: el proceso nativo añade el token de arranque que exige el backend.
+    const reply = await desktop.registerAdmin(body);
+    if (reply.status >= 400) throw new ApiError(reply.status, reply.body as ProblemDetails);
+    return reply.body as User;
+  },
   login: (body: { email: string; password: string; device_name?: string }) =>
     api<TokenResponse>("/auth/login", {
       method: "POST",

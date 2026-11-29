@@ -12,7 +12,8 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy
 
 with_voice = os.environ.get("MILT_BUILD_VOICE", "1") != "0"
 
-datas = [("alembic.ini", "."), ("migrations", "migrations")]
+# Todos los archivos de datos de la aplicación (p. ej. las plantillas de los prompts).
+datas = [("alembic.ini", "."), ("migrations", "migrations"), *collect_data_files("app")]
 datas += copy_metadata("pydantic-settings")
 hiddenimports = collect_submodules("app") + [
     # Se cargan por nombre en tiempo de ejecución.

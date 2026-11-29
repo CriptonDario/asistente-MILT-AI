@@ -187,6 +187,9 @@ def main(argv: list[str] | None = None) -> int:
         data_dir = settings.data_dir or default_data_dir()
         data_dir.mkdir(parents=True, exist_ok=True)
         # Se comprueba antes de importar el resto, para dar un error claro y rápido.
+        from app.agents.profiles import check_resources
+
+        check_resources()  # recursos empaquetados completos
         lock = InstanceLock(data_dir)
         lock.acquire(wait_seconds=5)
         lock.release()  # lo vuelve a tomar la aplicación al arrancar

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { visibleTimeline } from "../components/chat/MessageList";
 import type { Message } from "../types/api";
-import { isActive, newStream, reduceStream, useChatStore } from "./chat";
+import { isActive, newStream, reduceStream, retryAction, useChatStore } from "./chat";
 
 describe("reduceStream", () => {
   const base = newStream("r1", "c1", "hola");
@@ -103,5 +103,19 @@ describe("visibleTimeline", () => {
       showOptimisticUser: false,
       showStream: false,
     });
+  });
+});
+
+describe("retryAction", () => {
+  it("si el mensaje no llegó a guardarse, reenvía el texto en lugar de regenerar", () => {
+    const failed = { ...newStream("r", "c", "hola"), status: "error" as const };
+    expect(retryAction(failed)).toEqual({ kind: "resend", text: "hola" });
+  });
+
+  it("si el mensaje ya está guardado (o es una regeneración), regenera", () => {
+    const saved = { ...newStream("r", "c", "hola"), userMessageId: "m1" };
+    expect(retryAction(saved)).toEqual({ kind: "regenerate" });
+    expect(retryAction(newStream("r", "c", null))).toEqual({ kind: "regenerate" });
+    expect(retryAction(undefined)).toEqual({ kind: "regenerate" });
   });
 });

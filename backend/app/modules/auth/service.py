@@ -64,11 +64,31 @@ class AuthService:
         self.settings = state.settings
 
     # ------------------------------------------------------------------ registro
-    async def register(self, data: RegisterRequest, *, ip: str | None) -> User:
+    async def register(
+        self, data: RegisterRequest, *, ip: str | None, bootstrap_token: str | None = None
+    ) -> User:
         await self.state.rate_limiter.hit(f"register:{ip}", limit=5, window_seconds=3600)
         is_first_user = await users_repo.count_users(self.db) == 0
         if not is_first_user and not self.settings.allow_registration:
             raise ForbiddenError("El registro público está deshabilitado.")
+        expected = self.settings.local_bootstrap_token
+        # En la app de escritorio, el backend recién instalado no tiene dueño: sin esto,
+        # cualquier proceso local (u otra app Tauri, con el mismo origen) podría registrar
+        # antes el primer administrador, y cada arranque entraría en SU cuenta.
+        if (
+            is_first_user
+            and expected is not None
+            and not (
+                bootstrap_token
+                and hmac.compare_digest(
+                    bootstrap_token.encode(), expected.get_secret_value().encode()
+                )
+            )
+        ):
+            await self.state.audit.record(
+                "auth.register", outcome="denied", ip=ip, details={"reason": "bootstrap"}
+            )
+            raise ForbiddenError("La cuenta de administrador se crea desde la app de escritorio.")
         role = Role.ADMIN if is_first_user else Role.USER
         user = await UserService(self.db, self.state.passwords).create(
             UserCreate(
@@ -372,6 +392,42 @@ class AuthService:
         )
 
     # ------------------------------------------------------------------ perfil local
+    async def _desktop_session(
+        self, user: User, *, ip: str | None, user_agent: str | None
+    ) -> IssuedTokens:
+        """Cada arranque abre una sesión nueva y cierra las anteriores del escritorio (las
+        del canje y las de inicios de sesión con contraseña), que ya nadie tiene."""
+        devices = list(
+            (
+                await self.db.scalars(
+                    select(Device)
+                    .where(Device.user_id == user.id, Device.name == DESKTOP_DEVICE_NAME)
+                    .order_by(Device.created_at)
+                )
+            ).all()
+        )
+        if devices:
+            await self.db.execute(
+                update(RefreshToken)
+                .where(
+                    RefreshToken.device_id.in_([d.id for d in devices]),
+                    RefreshToken.revoked_at.is_(None),
+                )
+                .values(revoked_at=utcnow())
+                .execution_options(synchronize_session=False)
+            )
+            device = devices[0]
+        else:
+            device = Device(user_id=user.id, name=DESKTOP_DEVICE_NAME, platform="windows")
+            self.db.add(device)
+            await self.db.flush()
+        device.last_seen_at = utcnow()
+        tokens = self._issue(
+            user, family_id=uuid.uuid4(), device_id=device.id, ip=ip, ua=user_agent
+        )
+        await self.db.commit()
+        return tokens
+
     async def local_exchange(
         self, token: str, *, ip: str | None, user_agent: str | None
     ) -> IssuedTokens:
@@ -394,32 +450,13 @@ class AuthService:
             )
             raise UnauthorizedError("El token local ya se ha utilizado.")
         self.state.local_bootstrap_consumed = True
-        # Cada arranque abre una sesión nueva: se reutiliza el dispositivo y se cierran las
-        # anteriores (30 días de vida cada una), que ya nadie tiene en memoria.
-        device = (
-            await self.db.execute(
-                select(Device)
-                .where(Device.user_id == user.id, Device.name == DESKTOP_DEVICE_NAME)
-                .order_by(Device.created_at)
-                .limit(1)
-            )
-        ).scalar_one_or_none()
-        if device is None:
-            device = Device(user_id=user.id, name=DESKTOP_DEVICE_NAME, platform="windows")
-            self.db.add(device)
-            await self.db.flush()
-        else:
-            await self.db.execute(
-                update(RefreshToken)
-                .where(RefreshToken.device_id == device.id, RefreshToken.revoked_at.is_(None))
-                .values(revoked_at=utcnow())
-                .execution_options(synchronize_session=False)
-            )
-        device.last_seen_at = utcnow()
-        tokens = self._issue(
-            user, family_id=uuid.uuid4(), device_id=device.id, ip=ip, ua=user_agent
-        )
-        await self.db.commit()
+        try:
+            tokens = await self._desktop_session(user, ip=ip, user_agent=user_agent)
+        except BaseException:
+            # Si no se llegó a guardar la sesión, el token sigue sin usar.
+            self.state.local_bootstrap_consumed = False
+            await self.db.rollback()
+            raise
         await self.state.audit.record(
             "auth.local_exchange",
             user_id=user.id,
